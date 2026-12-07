@@ -4,6 +4,18 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping
 
 
+def not_applied_reason(info: Mapping[str, Any]) -> str | None:
+    """Return why a tool made no change, or None if it was applied.
+
+    Tools report `applied: False` (with a `reason` or `error`) when they leave
+    the model untouched, e.g. a dtype cast to the dtype it already has.
+    Benchmarking such a no-op measures only run-to-run noise.
+    """
+    if info.get("applied", True):
+        return None
+    return str(info.get("reason") or info.get("error") or "tool made no change")
+
+
 def replay_accepted(
     toolbox: Mapping[str, Callable],
     model: Any,

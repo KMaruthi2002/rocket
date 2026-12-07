@@ -14,7 +14,7 @@ from rich.table import Table
 from .agents import Profiler, Validator
 from .agents.planner import OfflinePlanner, Planner, PlannerDecision
 from .bench import BenchResult, benchmark, detect_device, free, load_model
-from .replay import replay_accepted
+from .replay import not_applied_reason, replay_accepted
 from .tools import TOOLBOX
 
 
@@ -158,6 +158,19 @@ class Orchestrator:
             except Exception as e:
                 console.print(f"[red]tool {decision.tool} failed: {e}[/red]")
                 history.append({"tool": decision.tool, "applied": False, "error": str(e)})
+                continue
+
+            skipped = not_applied_reason(info)
+            if skipped is not None:
+                # Nothing changed, so a re-bench would only measure noise and
+                # could "accept" a no-op past the speedup threshold.
+                console.print(f"[yellow]{decision.tool} not applied ({skipped}); skipping[/yellow]")
+                history.append({
+                    "tool": decision.tool,
+                    "params": decision.params,
+                    "applied": False,
+                    "error": skipped,
+                })
                 continue
 
             # Re-bench

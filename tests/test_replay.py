@@ -1,6 +1,6 @@
 import unittest
 
-from rocket.replay import replay_accepted
+from rocket.replay import not_applied_reason, replay_accepted
 
 
 class Wrapped:
@@ -47,3 +47,22 @@ class ReplayAcceptedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NotAppliedReasonTest(unittest.TestCase):
+    def test_applied_tool_has_no_reason(self):
+        self.assertIsNone(not_applied_reason({"applied": True}))
+
+    def test_missing_applied_key_counts_as_applied(self):
+        self.assertIsNone(not_applied_reason({"tool": "x"}))
+
+    def test_reason_is_reported(self):
+        info = {"applied": False, "reason": "already at target dtype"}
+        self.assertEqual(not_applied_reason(info), "already at target dtype")
+
+    def test_error_is_reported(self):
+        info = {"applied": False, "error": "multiple must be in {32,64}"}
+        self.assertEqual(not_applied_reason(info), "multiple must be in {32,64}")
+
+    def test_bare_not_applied_gets_default_message(self):
+        self.assertEqual(not_applied_reason({"applied": False}), "tool made no change")

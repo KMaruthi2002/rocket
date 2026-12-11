@@ -106,6 +106,7 @@ The LLM planner talks to any OpenAI-compatible endpoint. Override its defaults w
 | `ROCKET_PLANNER_MODEL` | `Qwen/Qwen2.5-7B-Instruct` |
 | `ROCKET_PLANNER_BASE_URL` | `http://localhost:8000/v1` |
 | `ROCKET_PLANNER_API_KEY` | `EMPTY` |
+| `ROCKET_PLANNER_TIMEOUT` | `60` (seconds per request) |
 
 To try the dashboard locally against the bundled sample trace (`demo/sample_run.jsonl`), run `streamlit run app.py`. The tests do not need a GPU: `python -m unittest discover -s tests`.
 

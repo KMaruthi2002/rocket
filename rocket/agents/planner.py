@@ -64,6 +64,22 @@ def _format_toolbox() -> str:
     return "\n".join(f"- {name}: {desc}" for name, desc in TOOL_DESCRIPTIONS.items())
 
 
+DEFAULT_TIMEOUT_S = 60.0
+
+
+def _env_timeout() -> float:
+    raw = os.getenv("ROCKET_PLANNER_TIMEOUT")
+    if raw is None or raw.strip() == "":
+        return DEFAULT_TIMEOUT_S
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"ROCKET_PLANNER_TIMEOUT must be a number of seconds, got {raw!r}") from None
+    if value <= 0:
+        raise ValueError(f"ROCKET_PLANNER_TIMEOUT must be positive, got {raw!r}")
+    return value
+
+
 class Planner:
     """LLM-driven planner. Backend: OpenAI-compatible endpoint (e.g., vLLM/Qwen)."""
 
@@ -73,6 +89,7 @@ class Planner:
         model: str | None = None,
         base_url: str | None = None,
         api_key: str | None = None,
+        timeout: float | None = None,
     ):
         # Defaults aim at a local vLLM serving Qwen on the same MI300X.
         # Overridable via env or constructor.
@@ -81,6 +98,11 @@ class Planner:
             "ROCKET_PLANNER_BASE_URL", "http://localhost:8000/v1"
         )
         self.api_key = api_key or os.getenv("ROCKET_PLANNER_API_KEY", "EMPTY")
+        # The OpenAI client defaults to a 10 minute timeout, which stalls the
+        # whole run when the vLLM endpoint accepts a connection but never
+        # answers. Fail fast so the orchestrator can fall back to the offline
+        # planner.
+        self.timeout = timeout if timeout is not None else _env_timeout()
 
     def _client(self):
         try:
@@ -89,7 +111,12 @@ class Planner:
             raise RuntimeError(
                 "openai package required: pip install openai"
             ) from e
-        return OpenAI(api_key=self.api_key, base_url=self.base_url)
+        return OpenAI(
+            api_key=self.api_key,
+            base_url=self.base_url,
+            timeout=self.timeout,
+            max_retries=1,
+        )
 
     def decide(
         self,
